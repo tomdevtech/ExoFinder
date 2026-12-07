@@ -25,6 +25,11 @@ updates:
       # The test runner and the browser library must stay on the same version.
       playwright:
         patterns: ["playwright", "@playwright/test"]
+    ignore:
+      # The Node.js types follow the major version the site runs on (24 in the
+      # workflows), so they move only when the runtime does.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
