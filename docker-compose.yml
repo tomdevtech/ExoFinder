@@ -1,7 +1,7 @@
 # Local development database. Start it with: docker compose up -d
 services:
   db:
-    image: postgres:17
+    image: postgres:19
     container_name: exofinder-db
     environment:
       POSTGRES_USER: exofinder
