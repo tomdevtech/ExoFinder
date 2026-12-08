@@ -29,9 +29,20 @@ export function poolOptions(env: Record<string, string | undefined>) {
 }
 
 /**
- * Returns the database URL. Inside the Next.js server the site only reads, so it uses `DATABASE_URL_READONLY`
- * when set: a read-only role with a per-query time limit (see scripts/create-readonly-role.ts). Scripts and
- * tests run outside Next.js and write, so they always use `DATABASE_URL`.
+ * True for the site's deployments on Vercel (production and previews), which must read with the read-only
+ * role. Local runs, the browser tests in CI and `vercel dev` may read with `DATABASE_URL`.
+ */
+export function requiresReadOnly(env: Record<string, string | undefined>): boolean {
+  const target = env.VERCEL_ENV?.trim();
+  return target === "production" || target === "preview";
+}
+
+/**
+ * Returns the database URL. Inside the Next.js server the site only reads, so it uses `DATABASE_URL_READONLY`:
+ * a read-only role with a per-query time limit (see scripts/create-readonly-role.ts). On Vercel that address
+ * is required, and without it this throws instead of quietly reading with the owner's access. Locally the
+ * server falls back to `DATABASE_URL`. Scripts and tests run outside Next.js and write, so they always use
+ * `DATABASE_URL`.
  */
 export function databaseUrl(
   env: Record<string, string | undefined>,
@@ -39,6 +50,12 @@ export function databaseUrl(
 ): string | undefined {
   const readOnly = env.DATABASE_URL_READONLY?.trim();
   if (inNextServer && readOnly) return readOnly;
+  if (inNextServer && requiresReadOnly(env)) {
+    throw new Error(
+      "DATABASE_URL_READONLY is not set for this deployment, and the site does not read with the owner's access. " +
+        "See docs/DEPLOYMENT.md, Read-only database role.",
+    );
+  }
   return env.DATABASE_URL?.trim() || undefined;
 }
 

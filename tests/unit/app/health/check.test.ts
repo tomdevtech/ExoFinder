@@ -1,5 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkHealth, currentCommit } from "@/app/health/check";
+import { assertReadOnly, checkHealth, currentCommit } from "@/app/health/check";
+
+describe("assertReadOnly", () => {
+  it("accepts a read-only connection", () => {
+    expect(() => assertReadOnly("on", true)).not.toThrow();
+  });
+
+  it("refuses a connection that may write where read-only is required", () => {
+    expect(() => assertReadOnly("off", true)).toThrow(/may write/);
+    expect(() => assertReadOnly(undefined, true)).toThrow(/may write/);
+  });
+
+  it("lets local runs read with write access", () => {
+    expect(() => assertReadOnly("off", false)).not.toThrow();
+  });
+
+  it("makes the health check fail without naming the reason in the report", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const report = await checkHealth(async () => assertReadOnly("off", true), { commit: null });
+    expect(report).toEqual({ status: "error", database: "unreachable", commit: null });
+    log.mockRestore();
+  });
+});
 
 describe("checkHealth", () => {
   let log: ReturnType<typeof vi.spyOn>;
