@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { databaseUrl, poolOptions } from "@/db/client";
+import { databaseUrl, poolOptions, requiresReadOnly } from "@/db/client";
 
 describe("databaseUrl", () => {
   const env = { DATABASE_URL: "postgres://owner@db/x", DATABASE_URL_READONLY: "postgres://reader@db/x" };
@@ -12,14 +12,45 @@ describe("databaseUrl", () => {
     expect(databaseUrl(env, false)).toBe("postgres://owner@db/x");
   });
 
-  it("falls back to DATABASE_URL when no read-only address is set", () => {
+  it("falls back to DATABASE_URL locally when no read-only address is set", () => {
     expect(databaseUrl({ DATABASE_URL: "postgres://owner@db/x" }, true)).toBe("postgres://owner@db/x");
     expect(databaseUrl({ ...env, DATABASE_URL_READONLY: " " }, true)).toBe("postgres://owner@db/x");
+    expect(databaseUrl({ DATABASE_URL: "postgres://owner@db/x", VERCEL_ENV: "development" }, true)).toBe(
+      "postgres://owner@db/x",
+    );
+  });
+
+  it.each(["production", "preview"])("refuses the owner's access on Vercel's %s without a read-only address", (target) => {
+    const owner = { DATABASE_URL: "postgres://owner@db/x", VERCEL_ENV: target };
+    expect(() => databaseUrl(owner, true)).toThrow(/DATABASE_URL_READONLY is not set/);
+    expect(() => databaseUrl({ ...owner, DATABASE_URL_READONLY: " " }, true)).toThrow(/DATABASE_URL_READONLY/);
+    expect(databaseUrl({ ...env, VERCEL_ENV: target }, true)).toBe("postgres://reader@db/x");
+  });
+
+  it("still lets the migrations of a Vercel build write, because they run outside the Next.js server", () => {
+    expect(databaseUrl({ DATABASE_URL: "postgres://owner@db/x", VERCEL_ENV: "production" }, false)).toBe(
+      "postgres://owner@db/x",
+    );
+  });
+
+  it("does not leak an address in its error", () => {
+    expect(() => databaseUrl({ DATABASE_URL: "postgres://owner:secret@db/x", VERCEL_ENV: "production" }, true)).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining("secret") }),
+    );
   });
 
   it("has no address when DATABASE_URL is missing outside Next.js", () => {
     expect(databaseUrl({ DATABASE_URL_READONLY: "postgres://reader@db/x" }, false)).toBeUndefined();
     expect(databaseUrl({}, true)).toBeUndefined();
+  });
+});
+
+describe("requiresReadOnly", () => {
+  it("holds for Vercel's production and preview deployments only", () => {
+    expect(requiresReadOnly({ VERCEL_ENV: "production" })).toBe(true);
+    expect(requiresReadOnly({ VERCEL_ENV: "preview" })).toBe(true);
+    expect(requiresReadOnly({ VERCEL_ENV: "development" })).toBe(false);
+    expect(requiresReadOnly({})).toBe(false);
   });
 });
 

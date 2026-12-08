@@ -278,9 +278,11 @@ flowchart LR
     classDef owner fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
 ```
 
-Inside the Next.js server the site connects with `DATABASE_URL_READONLY` when that is set ([client.ts](../src/db/client.ts)); scripts and tests always take `DATABASE_URL`. A flaw in a query of the website can therefore read the public catalogue at most, never change it.
+Inside the Next.js server the site connects with `DATABASE_URL_READONLY` ([client.ts](../src/db/client.ts)); scripts and tests always take `DATABASE_URL`. A flaw in a query of the website can therefore read the public catalogue at most, never change it.
 
-Running the command again gives the role a new password; store the new address in Vercel and deploy again. If the role is missing or its address is wrong, `/health` answers 503, the smoke test fails and the deployment does not go live.
+On Vercel (`VERCEL_ENV` is `production` or `preview`) the read-only address is required: without it the site does not fall back to the owner's access, and `/health` also checks that the connection is read-only (`transaction_read_only`). So set `DATABASE_URL_READONLY` for **Production and Preview**. Locally, in the browser tests and with `vercel dev` the site reads with `DATABASE_URL` when no read-only address is set.
+
+Running the command again gives the role a new password; store the new address in Vercel and deploy again. If the address is missing, wrong, or belongs to a role that may write, `/health` answers 503, the smoke test fails and the deployment does not go live.
 
 ## Rate limiting
 

@@ -142,7 +142,7 @@ flowchart LR
 
 ## Database
 
-- **The site reads with a role that may only read** (`exofinder_web`, [readonly.ts](../src/db/readonly.ts)): `SELECT` on the tables and nothing else, every transaction read-only, every query cancelled after 5 seconds. Even a flaw in a query could only read the public catalogue. Tested: inserting, updating, deleting, creating and dropping tables are all refused, also after switching read-only mode off.
+- **The site reads with a role that may only read** (`exofinder_web`, [readonly.ts](../src/db/readonly.ts)): `SELECT` on the tables and nothing else, every transaction read-only, every query cancelled after 5 seconds. Even a flaw in a query could only read the public catalogue. Tested: inserting, updating, deleting, creating and dropping tables are all refused, also after switching read-only mode off. On Vercel, production and previews alike, the site never falls back to the owner's access: without `DATABASE_URL_READONLY` it does not connect, and `/health` answers 503 when the connection may write, so such a deployment fails its smoke test and does not go live.
 - **Owner access** only where it is needed: the migrations during the production build, and the sync, seed and backup in GitHub Actions.
 - **The database holds no personal data**, only the catalogue and the records of the sync. It runs at Neon in Frankfurt and is reached over TLS.
 
@@ -208,7 +208,6 @@ Replacing secrets:
 ## Known limits and recommendations
 
 - **`'unsafe-inline'` for scripts** in the Content Security Policy, explained above. The site has no input that is ever rendered as HTML, so the main way to use it is closed.
-- **Preview deployments read with the owner's access**, because `DATABASE_URL_READONLY` is only set for Production. Previews are behind Vercel's Deployment Protection, and pull requests from forks need approval before they are deployed. Recommended anyway: add the Preview environment to `DATABASE_URL_READONLY` in Vercel, so previews read with the read-only role too.
 - **GitHub Actions are pinned to major versions** (`@v7`), not to commit hashes. Dependabot keeps them current; pinning to hashes would protect against a hijacked action release at the cost of more update noise.
 - **No data processing agreement with Vercel** on the Hobby plan. The privacy policy says so honestly; the Pro plan would close the gap ([DEPLOYMENT.md](DEPLOYMENT.md), "Legal pages").
 - **Vercel's challenge cookie**, see Privacy above.
