@@ -318,23 +318,32 @@ Crawlers walk through every planet in every language. Almost none of those pages
 [robots.ts](../src/app/robots.ts) therefore lets only Google and Bing in, which bring visitors, and shuts every other crawler out. Crawlers read it again only now and then, so it can take a few days until they stop, and some ignore it. Two settings in the Vercel Firewall stop them at once, before any function runs:
 
 1. *Vercel → project → Firewall → Bot Management → AI Bots*: **Deny**. This is a list of known AI crawlers that Vercel keeps up to date.
-2. A rule that names the crawlers itself, so it does not depend on that list: *Firewall → Configure → + New Rule*
+2. A rule that stops every crawler that names itself one, so a new one needs no new entry: *Firewall → Configure → + New Rule*, with two conditions joined by *AND*
 
    | Field | Value |
    | --- | --- |
    | Name | `Deny crawlers` |
-   | If | *User Agent* · *Matches expression* · the expression below |
+   | If | *User Agent* · *Matches expression* · the first expression below |
+   | And | *User Agent* · *Does not match expression* · the second expression below |
    | Then | *Deny*, without a duration |
 
+   Crawlers, by the words they call themselves (`…bot`, `crawl…`, `spider`) and the names of those that use none of these words:
+
    ```
-   MJ12bot|AhrefsBot|SemrushBot|DotBot|BLEXBot|DataForSeoBot|Barkrowler|serpstatbot|SeekportBot|MegaIndex|rogerbot|SiteAuditBot|ExaSearchBot|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|Claude-SearchBot|anthropic-ai|PerplexityBot|Perplexity-User|CCBot|Bytespider|Amazonbot|Applebot|meta-externalagent|meta-externalfetcher|meta-webindexer|cohere-ai|Diffbot|YouBot|Timpibot|ImagesiftBot|PetalBot|YandexBot|Baiduspider|Sogou|SeznamBot|DuckDuckBot
+   [Bb]ot\b|[Cc]rawl|[Ss]pider|[Ss]craper|externalagent|externalfetcher|webindexer|-User/|anthropic-ai|cohere-ai|Sogou|MegaIndex|Barkrowler|Diffbot
    ```
 
-   SEO tools first, then AI crawlers and the fetchers AI assistants use when someone asks them about a page, then search engines other than Google and Bing. Names are matched as written, so keep their capitals. With a duration, *Deny* blocks the whole IP address for that time, and some of these crawlers run on the home connections of volunteers.
+   The ones that stay allowed: Google and Bing, the uptime check, and the bots that fetch a page once when someone shares a link, to show its preview:
 
-Then *Review Changes → Publish*. *Firewall → Traffic* names the bots that still get through; add their names to the expression. Blocking by IP does not work: these crawlers run on many machines.
+   ```
+   Googlebot|bingbot|UptimeRobot|Twitterbot|Slackbot|LinkedInBot|Discordbot|TelegramBot|WhatsApp|facebookexternalhit
+   ```
 
-The rule leaves out Googlebot and Bingbot, and also the bots that fetch a page once when someone shares a link, to show its preview (Twitterbot, LinkedInBot, Slackbot, WhatsApp, Discordbot, TelegramBot, facebookexternalhit). They cost one request per shared link. robots.txt asks them to stay away too; whether a shared link still shows a preview depends on whether the service honours it.
+   Browsers, `curl` (the hourly check of `/health`) and the headless Chrome of the smoke test contain none of these words. The capitals matter: `bingbot` is written in small letters. With a duration, *Deny* blocks the whole IP address for that time, and some crawlers run on the home connections of volunteers.
+
+Then *Review Changes → Publish*. *Firewall → Traffic* names the bots that still get through. Blocking by IP does not work: these crawlers run on many machines. A scraper that sends the user agent of a normal browser passes this rule; only its addresses or its pattern of requests give it away.
+
+robots.txt asks the preview bots to stay away too; whether a shared link still shows a preview depends on whether the service honours it.
 
 ## Backups
 
