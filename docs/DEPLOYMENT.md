@@ -311,6 +311,22 @@ Available on the Hobby plan too (one rate limit rule per project):
 
 Then *Review Changes → Publish*. Someone who types fast sends a few suggestion requests per second, so 100 per minute leaves room for real visitors, also several behind one shared address. Do **not** choose *Challenge*: it sets a cookie, and the privacy policy says there are none.
 
+## SEO crawlers
+
+Crawlers of SEO tools such as MJ12bot (Majestic) walk through every planet in every language, one page every few seconds. Almost none of those pages is in the cache, so each visit runs a function and asks the database, which then never goes to sleep. They bring no visitors. [robots.ts](../src/app/robots.ts) shuts them out and lets search engines in; the crawlers read it again only now and then, so it can take a few days until they stop.
+
+A rule in the Vercel Firewall stops them at once, before any function runs:
+
+*Vercel → project → Firewall → Configure → + New Rule*
+
+| Field | Value |
+| --- | --- |
+| Name | `SEO crawlers` |
+| If | *User Agent* · *Matches expression* · `MJ12bot\|AhrefsBot\|SemrushBot\|DotBot` |
+| Then | *Deny* |
+
+Then *Review Changes → Publish*. The rule names the same crawlers as `robots.ts`; keep the two lists the same. Blocking by IP does not work: these crawlers run on many machines.
+
 ## Backups
 
 [backup.yml](../.github/workflows/backup.yml) dumps the production database every Sunday with `pg_dump` and keeps the dump for 90 days as an artifact of the run. Most of the data could be fetched from NASA again; the dump keeps what could not: the change history, former names and the sync runs. The database holds no personal data. Neon keeps its own short history in addition, which helps after a mistake of the last hours.
