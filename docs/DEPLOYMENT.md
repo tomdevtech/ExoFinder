@@ -318,15 +318,23 @@ Crawlers walk through every planet in every language. Almost none of those pages
 [robots.ts](../src/app/robots.ts) therefore lets only Google and Bing in, which bring visitors, and shuts every other crawler out. Crawlers read it again only now and then, so it can take a few days until they stop, and some ignore it. Two settings in the Vercel Firewall stop them at once, before any function runs:
 
 1. *Vercel → project → Firewall → Bot Management → AI Bots*: **Deny**. This is a list of known AI crawlers that Vercel keeps up to date.
-2. A rule for the crawlers that list does not cover: *Firewall → Configure → + New Rule*
+2. A rule that names the crawlers itself, so it does not depend on that list: *Firewall → Configure → + New Rule*
 
    | Field | Value |
    | --- | --- |
-   | Name | `Other crawlers` |
-   | If | *User Agent* · *Matches expression* · `MJ12bot\|AhrefsBot\|SemrushBot\|DotBot\|ExaSearchBot` |
-   | Then | *Deny* |
+   | Name | `Deny crawlers` |
+   | If | *User Agent* · *Matches expression* · the expression below |
+   | Then | *Deny*, without a duration |
+
+   ```
+   MJ12bot|AhrefsBot|SemrushBot|DotBot|BLEXBot|DataForSeoBot|Barkrowler|serpstatbot|SeekportBot|MegaIndex|rogerbot|SiteAuditBot|ExaSearchBot|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-User|Claude-SearchBot|anthropic-ai|PerplexityBot|Perplexity-User|CCBot|Bytespider|Amazonbot|Applebot|meta-externalagent|meta-externalfetcher|meta-webindexer|cohere-ai|Diffbot|YouBot|Timpibot|ImagesiftBot|PetalBot|YandexBot|Baiduspider|Sogou|SeznamBot|DuckDuckBot
+   ```
+
+   SEO tools first, then AI crawlers and the fetchers AI assistants use when someone asks them about a page, then search engines other than Google and Bing. Names are matched as written, so keep their capitals. With a duration, *Deny* blocks the whole IP address for that time, and some of these crawlers run on the home connections of volunteers.
 
 Then *Review Changes → Publish*. *Firewall → Traffic* names the bots that still get through; add their names to the expression. Blocking by IP does not work: these crawlers run on many machines.
+
+The rule leaves out Googlebot and Bingbot, and also the bots that fetch a page once when someone shares a link, to show its preview (Twitterbot, LinkedInBot, Slackbot, WhatsApp, Discordbot, TelegramBot, facebookexternalhit). They cost one request per shared link. robots.txt asks them to stay away too; whether a shared link still shows a preview depends on whether the service honours it.
 
 ## Backups
 
