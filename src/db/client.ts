@@ -1,6 +1,5 @@
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { retryingReads } from "./retry";
 import * as schema from "./schema";
 
 // Next.js reloads modules repeatedly in development. Keeping the client on globalThis stops every reload
@@ -60,11 +59,7 @@ export function databaseUrl(
   return env.DATABASE_URL?.trim() || undefined;
 }
 
-/**
- * Returns the shared database client. It connects on the first call, not on import, so `next build` works
- * without a database. Inside the Next.js server, which only reads, a query whose connection failed is sent
- * once more (see retry.ts); scripts write, so they get no second attempt.
- */
+/** Returns the shared database client. It connects on the first call, not on import, so `next build` works without a database. */
 export function getDb() {
   if (!globalForDb.exofinderDb) {
     // Written out in full so that Next.js can replace it at build time when it bundles the server.
@@ -73,9 +68,8 @@ export function getDb() {
     if (!url) {
       throw new Error("DATABASE_URL is not set. See .env.example.");
     }
-    const sql = postgres(url, { ...poolOptions(process.env), onnotice: () => {} });
-    globalForDb.exofinderSql = sql;
-    globalForDb.exofinderDb = drizzle(inNextServer ? retryingReads(sql) : sql, { schema });
+    globalForDb.exofinderSql = postgres(url, { ...poolOptions(process.env), onnotice: () => {} });
+    globalForDb.exofinderDb = drizzle(globalForDb.exofinderSql, { schema });
   }
   return globalForDb.exofinderDb;
 }
