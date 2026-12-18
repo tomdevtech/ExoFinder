@@ -311,21 +311,22 @@ Available on the Hobby plan too (one rate limit rule per project):
 
 Then *Review Changes → Publish*. Someone who types fast sends a few suggestion requests per second, so 100 per minute leaves room for real visitors, also several behind one shared address. Do **not** choose *Challenge*: it sets a cookie, and the privacy policy says there are none.
 
-## SEO crawlers
+## Crawlers
 
-Crawlers of SEO tools such as MJ12bot (Majestic) walk through every planet in every language, one page every few seconds. Almost none of those pages is in the cache, so each visit runs a function and asks the database, which then never goes to sleep. They bring no visitors. [robots.ts](../src/app/robots.ts) shuts them out and lets search engines in; the crawlers read it again only now and then, so it can take a few days until they stop.
+Crawlers walk through every planet in every language. Almost none of those pages is in the cache, so each visit runs a function and asks the database, which then never goes to sleep. On 18 December 2026 the crawler of the AI search Exa sent 32,000 requests in 15 minutes; SEO crawlers such as MJ12bot ask for a page every few seconds, around the clock.
 
-A rule in the Vercel Firewall stops them at once, before any function runs:
+[robots.ts](../src/app/robots.ts) therefore lets only Google and Bing in, which bring visitors, and shuts every other crawler out. Crawlers read it again only now and then, so it can take a few days until they stop, and some ignore it. Two settings in the Vercel Firewall stop them at once, before any function runs:
 
-*Vercel → project → Firewall → Configure → + New Rule*
+1. *Vercel → project → Firewall → Bot Management → AI Bots*: **Deny**. This is a list of known AI crawlers that Vercel keeps up to date.
+2. A rule for the crawlers that list does not cover: *Firewall → Configure → + New Rule*
 
-| Field | Value |
-| --- | --- |
-| Name | `SEO crawlers` |
-| If | *User Agent* · *Matches expression* · `MJ12bot\|AhrefsBot\|SemrushBot\|DotBot` |
-| Then | *Deny* |
+   | Field | Value |
+   | --- | --- |
+   | Name | `Other crawlers` |
+   | If | *User Agent* · *Matches expression* · `MJ12bot\|AhrefsBot\|SemrushBot\|DotBot` |
+   | Then | *Deny* |
 
-Then *Review Changes → Publish*. The rule names the same crawlers as `robots.ts`; keep the two lists the same. Blocking by IP does not work: these crawlers run on many machines.
+Then *Review Changes → Publish*. *Firewall → Traffic* names the bots that still get through; add their names to the expression. Blocking by IP does not work: these crawlers run on many machines.
 
 ## Backups
 

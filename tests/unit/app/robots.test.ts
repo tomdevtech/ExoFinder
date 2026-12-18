@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import robots, { BLOCKED_CRAWLERS } from "@/app/robots";
+import robots, { ALLOWED_CRAWLERS } from "@/app/robots";
 
 describe("robots.txt", () => {
-  it("shuts out the SEO crawlers and lets every other crawler in", () => {
+  it("lets Google and Bing in and shuts every other crawler out", () => {
     const rules = [robots().rules].flat();
-    const blocked = rules.find((rule) => rule.disallow === "/");
+    const allowed = rules.find((rule) => rule.allow === "/");
     const everyone = rules.find((rule) => rule.userAgent === "*");
 
-    expect(blocked?.userAgent).toEqual(BLOCKED_CRAWLERS);
-    expect(BLOCKED_CRAWLERS).toContain("MJ12bot");
-    expect(everyone).toEqual({ userAgent: "*", allow: "/" });
+    expect(allowed?.userAgent).toEqual(ALLOWED_CRAWLERS);
+    expect(ALLOWED_CRAWLERS).toEqual(["Googlebot", "Bingbot"]);
+    expect(everyone).toEqual({ userAgent: "*", disallow: "/" });
   });
 });
