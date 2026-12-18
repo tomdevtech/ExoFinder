@@ -313,7 +313,7 @@ Then *Review Changes → Publish*. Someone who types fast sends a few suggestion
 
 ## Crawlers
 
-Crawlers walk through every planet in every language. Almost none of those pages is in the cache, so each visit runs a function and asks the database, which then never goes to sleep. On 18 December 2026 the crawler of the AI search Exa sent 32,000 requests in 15 minutes; SEO crawlers such as MJ12bot ask for a page every few seconds, around the clock.
+Crawlers walk through every planet in every language. Almost none of those pages is in the cache, so each visit runs a function and asks the database, which then never goes to sleep. On 18 December 2026 the crawler of the AI search Exa (`ExaSearchBot`) sent 32,000 requests in 15 minutes, and went on with one page every 15 seconds; SEO crawlers such as MJ12bot ask for a page every few seconds, around the clock.
 
 [robots.ts](../src/app/robots.ts) therefore lets only Google and Bing in, which bring visitors, and shuts every other crawler out. Crawlers read it again only now and then, so it can take a few days until they stop, and some ignore it. Two settings in the Vercel Firewall stop them at once, before any function runs:
 
@@ -323,7 +323,7 @@ Crawlers walk through every planet in every language. Almost none of those pages
    | Field | Value |
    | --- | --- |
    | Name | `Other crawlers` |
-   | If | *User Agent* · *Matches expression* · `MJ12bot\|AhrefsBot\|SemrushBot\|DotBot` |
+   | If | *User Agent* · *Matches expression* · `MJ12bot\|AhrefsBot\|SemrushBot\|DotBot\|ExaSearchBot` |
    | Then | *Deny* |
 
 Then *Review Changes → Publish*. *Firewall → Traffic* names the bots that still get through; add their names to the expression. Blocking by IP does not work: these crawlers run on many machines.
