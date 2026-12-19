@@ -316,12 +316,20 @@ A second limit covers every page. A scraper that sends the user agent of a norma
 | Field | Value |
 | --- | --- |
 | Name | `Page rate limit` |
-| If | *Request Path* · *Does not match expression* · `^/(_next\|textures\|shapes)/` |
+| If | *Request Path* · *Does not match expression* · `^/(_next\|textures\|shapes\|search)/` |
 | And | *Query* · key `_rsc` · *Does not exist* |
+| And | *Hostname* · *Ends with* · `exofinder.space` |
 | Then | *Rate Limit* · *Fixed Window* · 60 s · 60 requests · key *IP* |
 | Action | *Too Many Requests (429)* |
 
-So it counts the pages a browser opens, one request each, and nothing else. Left out are the files of the site under `/_next/`, `/textures/` and `/shapes/`, which one page loads by the dozen, and the requests with `?_rsc=` with which Next.js fetches the links in view ahead of a click. Measured on the live site, those come to 15 to 21 for every page opened: counted, they would use up a limit of 60 after three pages. Without them, 60 a minute leave plenty of room for visitors, also several behind one address, and stop a scraper at one page a second. Google and Bing slow down when they get 429. Put the rule below the deny rules of [Crawlers](#crawlers).
+So it counts the pages a browser opens, one request each, and nothing else. Left out are:
+
+- the files of the site under `/_next/`, `/textures/` and `/shapes/`, which one page loads by the dozen,
+- the requests with `?_rsc=`, with which Next.js fetches the links in view ahead of a click. Measured on the live site, those come to 15 to 21 for every page opened: counted, they would use up a limit of 60 after three pages,
+- the suggestions under `/search/suggest`, about ten for a word typed into the search, which the rule above already limits. The page of the search, `/<language>/search`, counts like any other,
+- the addresses of the deployments on `vercel.app`. The [smoke test](#smoke-test-before-going-live) asks one of them for a dozen pages in three languages from a single address, with retries, and a 429 there would hold back a good deployment.
+
+60 a minute leave plenty of room for visitors, also several behind one address, and stop a scraper at one page a second. Google and Bing slow down when they get 429. Put the rule below the deny rules of [Crawlers](#crawlers).
 
 ## Crawlers
 
