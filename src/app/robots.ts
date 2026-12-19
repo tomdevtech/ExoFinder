@@ -1,4 +1,6 @@
 import type { MetadataRoute } from "next";
+import { requestOrigin } from "@/app/seo/origin";
+import { sitemapUrls } from "@/app/seo/sitemapEntries";
 
 /**
  * Only the search engines that bring visitors may crawl. All other crawlers (SEO tools, AI search and
@@ -8,11 +10,18 @@ import type { MetadataRoute } from "next";
  */
 export const ALLOWED_CRAWLERS = ["Googlebot", "Bingbot"];
 
-export default function robots(): MetadataRoute.Robots {
+/**
+ * Addresses with a query: the filters and pages of the planet list and the search. Their combinations are
+ * countless and show nothing a planet's own page does not; the sitemap names every page without them.
+ */
+export const QUERY_ADDRESSES = "/*?";
+
+export default async function robots(): Promise<MetadataRoute.Robots> {
   return {
     rules: [
-      { userAgent: ALLOWED_CRAWLERS, allow: "/" },
+      { userAgent: ALLOWED_CRAWLERS, allow: "/", disallow: QUERY_ADDRESSES },
       { userAgent: "*", disallow: "/" },
     ],
+    sitemap: sitemapUrls(await requestOrigin()),
   };
 }

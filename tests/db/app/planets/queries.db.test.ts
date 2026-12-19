@@ -9,6 +9,7 @@ import {
   getPlanetFormerNames,
   getPlanetsBySlug,
   getPlanetsOfStar,
+  listPlanetSlugs,
   listPlanets,
   measuredDensity,
 } from "@/app/planets/queries";
@@ -39,6 +40,18 @@ describe("measuredDensity", () => {
     expect((await getPlanet("55-cnc-e"))?.densityEarth).toBeCloseTo(7.99 / 1.88 ** 3, 6);
     // Without a measured mass there is no density.
     expect((await getPlanet("kepler-22-b"))?.densityEarth).toBeNull();
+  });
+});
+
+describe("listPlanetSlugs", () => {
+  it("lists every active planet for the sitemap, with the time of its last change, but not the withdrawn one", async () => {
+    const rows = await listPlanetSlugs();
+    const slugs = rows.map((row) => row.slug);
+    expect(rows).toHaveLength(ALL_ACTIVE);
+    expect(slugs).toContain("kepler-22-b");
+    expect(slugs).toContain("earth");
+    expect(slugs).not.toContain("retracted-1-b");
+    expect(new Date(rows[0].updatedAt).getTime()).not.toBeNaN();
   });
 });
 
