@@ -35,7 +35,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    T1[Flood of requests]:::threat --> M1[Vercel DDoS protection<br>rate limit on the search]:::measure
+    T1[Flood of requests]:::threat --> M1[Vercel DDoS protection<br>rate limit, bots denied]:::measure
     T2[Eavesdropping,<br>downgrade to HTTP]:::threat --> M2[TLS 1.2 and 1.3,<br>HSTS, redirects]:::measure
     T3[Forged DNS answers]:::threat --> M3[DNSSEC]:::measure
     T4[Script injection]:::threat --> M4[React escapes output,<br>Content Security Policy]:::measure
@@ -58,7 +58,7 @@ In short:
 | --- | --- |
 | Accounts | two-factor sign-in everywhere, `main` protected, secrets only in GitHub and Vercel, push protection |
 | Code and dependencies | review through pull requests, five required checks, CodeQL, `npm audit`, Dependabot |
-| Network and transport | Vercel's DDoS protection, rate limit on the search, TLS 1.2 and 1.3 only, HSTS, DNSSEC, SPF and DMARC |
+| Network and transport | Vercel's DDoS protection, crawlers and scanners denied, rate limit, TLS 1.2 and 1.3 only, HSTS, DNSSEC, SPF and DMARC |
 | Application | security headers with a strict Content Security Policy, bound parameters, checked input, no details in errors |
 | Database | read-only role for the site, 5-second limit per query, owner access only for migrations, sync and backup |
 | Privacy | no cookies, no tracking, nothing loaded from other servers |
@@ -114,7 +114,8 @@ flowchart LR
 ## Network and transport
 
 - **DDoS protection.** Vercel's firewall stops floods by itself. Traffic it takes for an attack gets a challenge page or `403` with `x-vercel-mitigated: challenge`.
-- **Rate limit on the search.** A firewall rule allows 100 requests per minute and IP on everything under `/search`, including the suggestions while typing; more get `429`. The search is the part that asks the database most ([DEPLOYMENT.md](DEPLOYMENT.md), "Rate limiting").
+- **Crawlers and scanners denied.** A firewall rule turns away every crawler but Google and Bing, by the name it sends, and every request for paths such as `/wp-admin/` or `.php` that scanners try ([DEPLOYMENT.md](DEPLOYMENT.md), "Crawlers").
+- **Rate limit.** A firewall rule allows 100 requests per minute and IP for the pages and the search, including the suggestions while typing, but not for the files of the site or the links Next.js fetches ahead; more get `429` ([DEPLOYMENT.md](DEPLOYMENT.md), "Rate limiting").
 - **HTTPS only.** `http://` and the domain without `www` redirect to `https://www.exofinder.space`. Only TLS 1.2 and 1.3 are accepted. Vercel issues and renews the Let's Encrypt certificates. SSL Labs rated the site A+ in November 2026.
 - **HSTS** for two years, including subdomains: browsers that have seen the site once never use plain HTTP for it again. Not on the preload list, on purpose ([DEPLOYMENT.md](DEPLOYMENT.md), "Domain").
 - **The domain**: registrar lock on, owner data withheld in the public registry, DNSSEC on, and SPF `-all` with DMARC `p=reject`, so nobody can send e-mail in its name.

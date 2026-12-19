@@ -54,7 +54,7 @@ flowchart LR
     Browser
     NASA[NASA Exoplanet Archive]
     subgraph Vercel
-        FW[Firewall<br>DDoS protection,<br>rate limit on /search]
+        FW[Firewall<br>DDoS protection, crawlers<br>and scanners denied,<br>rate limit]
         Edge[Edge network<br>prebuilt frames, images, scripts]
         Fn[Functions, Frankfurt<br>Next.js server]
         Build[Build<br>migrations, next build]
