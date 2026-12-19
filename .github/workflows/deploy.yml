@@ -52,13 +52,19 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       # CI has passed, but CodeQL runs in a workflow of its own and may still be busy. Vercel's checks
-      # and those of this run are left out; any other check that fails stops the deployment.
+      # and those of every run of this workflow are left out; any other check that fails stops the
+      # deployment. GitHub files the jobs of a run started by workflow_run under the commit main was at,
+      # also when the run deploys the preview of a pull request. So a failed preview, or an earlier
+      # attempt at the same commit, would otherwise stop the deployment of main.
       - name: Wait for every other check of the commit
         run: |
           own=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .check_suite_id)
           for attempt in $(seq 1 60); do
+            deploys=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?head_sha=$SHA&per_page=100" \
+              --jq '.workflow_runs[].check_suite_id' | paste -sd, -)
+            skipped="$own${deploys:+,$deploys}"
             checks=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" \
-              --jq ".check_runs[] | select(.check_suite.id != $own) | select(.name | startswith(\"Vercel\") | not) | [.name, .status, (.conclusion // \"-\")] | @tsv")
+              --jq ".check_runs[] | select(.check_suite.id as \$suite | [$skipped] | any(.[]; . == \$suite) | not) | select(.name | startswith(\"Vercel\") | not) | [.name, .status, (.conclusion // \"-\")] | @tsv")
             if printf '%s\n' "$checks" | awk -F'\t' '$2 == "completed" && $3 != "success" && $3 != "neutral" && $3 != "skipped"' | grep -q .; then
               printf '%s\n' "$checks"
               echo "::error::A check of $SHA failed, so it is not deployed."

@@ -4,7 +4,7 @@ ExoFinder runs on Vercel with a hosted PostgreSQL database. This page describes 
 
 ## How a change gets online
 
-Nobody has to start a deployment, but nothing is deployed before its checks have passed. GitHub Actions first runs the checks in [ci.yml](../.github/workflows/ci.yml) (type check, lint, unit, database and browser tests, `npm audit` and the build) and [codeql.yml](../.github/workflows/codeql.yml). When CI has passed, [deploy.yml](../.github/workflows/deploy.yml) waits until every other check of the commit has finished as well, CodeQL's code scanning included, and only then hands the commit to Vercel with the Vercel CLI. If any check fails, nothing is deployed and the live site stays as it is.
+Nobody has to start a deployment, but nothing is deployed before its checks have passed. GitHub Actions first runs the checks in [ci.yml](../.github/workflows/ci.yml) (type check, lint, unit, database and browser tests, `npm audit` and the build) and [codeql.yml](../.github/workflows/codeql.yml). When CI has passed, [deploy.yml](../.github/workflows/deploy.yml) waits until every other check of the commit has finished as well, CodeQL's code scanning included, and only then hands the commit to Vercel with the Vercel CLI. If any check fails, nothing is deployed and the live site stays as it is. The jobs of deploy.yml itself do not count: GitHub files them under the commit main was at when they started, also those that deploy the preview of a pull request, so a failed preview would otherwise hold back main.
 
 | The checks pass for | Vercel builds | Address |
 | --- | --- | --- |
