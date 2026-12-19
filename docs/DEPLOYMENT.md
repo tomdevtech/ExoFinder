@@ -311,13 +311,33 @@ Available on the Hobby plan too (one rate limit rule per project):
 
 Then *Review Changes → Publish*. Someone who types fast sends a few suggestion requests per second, so 100 per minute leaves room for real visitors, also several behind one shared address. Do **not** choose *Challenge*: it sets a cookie, and the privacy policy says there are none.
 
+A second limit covers every page. A scraper that sends the user agent of a normal browser passes the [crawler rules](#crawlers), and almost every page it asks for runs a function. The Hobby plan allows only the one rule above; this one needs Pro:
+
+| Field | Value |
+| --- | --- |
+| Name | `Page rate limit` |
+| If | *Request Path* · *Does not match expression* · `^/(_next\|textures\|shapes\|search)/` |
+| And | *Query* · key `_rsc` · *Does not exist* |
+| And | *Hostname* · *Ends with* · `exofinder.space` |
+| Then | *Rate Limit* · *Fixed Window* · 60 s · 60 requests · key *IP* |
+| Action | *Too Many Requests (429)* |
+
+So it counts the pages a browser opens, one request each, and nothing else. Left out are:
+
+- the files of the site under `/_next/`, `/textures/` and `/shapes/`, which one page loads by the dozen,
+- the requests with `?_rsc=`, with which Next.js fetches the links in view ahead of a click. Measured on the live site, those come to 15 to 21 for every page opened: counted, they would use up a limit of 60 after three pages,
+- the suggestions under `/search/suggest`, about ten for a word typed into the search, which the rule above already limits. The page of the search, `/<language>/search`, counts like any other,
+- the addresses of the deployments on `vercel.app`. The [smoke test](#smoke-test-before-going-live) asks one of them for a dozen pages in three languages from a single address, with retries, and a 429 there would hold back a good deployment.
+
+60 a minute leave plenty of room for visitors, also several behind one address, and stop a scraper at one page a second. Google and Bing slow down when they get 429. Put the rule below the deny rules of [Crawlers](#crawlers).
+
 ## Crawlers
 
 Crawlers walk through every planet in every language. Almost none of those pages is in the cache, so each visit runs a function and asks the database, which then never goes to sleep. On 18 December 2026 the crawler of the AI search Exa (`ExaSearchBot`) sent 32,000 requests in 15 minutes, and went on with one page every 15 seconds; SEO crawlers such as MJ12bot ask for a page every few seconds, around the clock.
 
-[robots.ts](../src/app/robots.ts) therefore lets only Google and Bing in, which bring visitors, and shuts every other crawler out. Crawlers read it again only now and then, so it can take a few days until they stop, and some ignore it. Two settings in the Vercel Firewall stop them at once, before any function runs:
+[robots.ts](../src/app/robots.ts) therefore lets only Google and Bing in, which bring visitors, and shuts every other crawler out. Crawlers read it again only now and then, so it can take a few days until they stop, and some ignore it. Settings in the Vercel Firewall stop them at once, before any function runs:
 
-1. *Vercel → project → Firewall → Bot Management → AI Bots*: **Deny**. This is a list of known AI crawlers that Vercel keeps up to date.
+1. *Vercel → project → Firewall → Bot Management → AI Bots → AI Crawlers*: **Deny**. This is a list of known AI crawlers that Vercel keeps up to date. *AI Assistants* below it are the fetches with which an assistant such as ChatGPT reads a page someone asked it about: *Deny* shuts them out as well, *Log* lets such readers in.
 2. A rule that stops every crawler that names itself one, so a new one needs no new entry: *Firewall → Configure → + New Rule*, with two conditions joined by *AND*
 
    | Field | Value |
@@ -341,9 +361,29 @@ Crawlers walk through every planet in every language. Almost none of those pages
 
    Browsers, `curl` (the hourly check of `/health`) and the headless Chrome of the smoke test contain none of these words. The capitals matter: `bingbot` is written in small letters. With a duration, *Deny* blocks the whole IP address for that time, and some crawlers run on the home connections of volunteers.
 
+3. A rule for scanners, which try addresses such as `/wp-admin/install.php` on every site in search of a WordPress or PHP installation to take over. The site has none, so they only get a 404, but Next.js reads the first part of such an address as a language and runs a function to answer it. Their user agent rarely names a bot, so the rule goes by the path: *Firewall → Configure → + New Rule*
+
+   | Field | Value |
+   | --- | --- |
+   | Name | `Deny scanners` |
+   | If | *Request Path* · *Matches expression* · the expression below |
+   | Then | *Deny*, without a duration |
+
+   ```
+   \.(php|aspx?|jsp|cgi)$|^/(wp-|wordpress|xmlrpc|\.env|\.git)
+   ```
+
+   The site serves no such path: textures, images, `/_next/…`, `robots.txt` and the JSON endpoints do not match.
+
 Then *Review Changes → Publish*. *Firewall → Traffic* names the bots that still get through. Blocking by IP does not work: these crawlers run on many machines. A scraper that sends the user agent of a normal browser passes this rule; only its addresses or its pattern of requests give it away.
 
+Firewall rules run from top to bottom. Put `Deny crawlers` and `Deny scanners` above the [rate limit of the search](#rate-limiting), so that a bot asking the search is turned away at once instead of using up the limit of the address it shares with real visitors.
+
+Leave *Bot Management → Bot Protection* on *Log*. *Deny* would also stop the hourly check of `/health` with `curl` and the uptime service, and *Challenge* sets a cookie. During a flood like Exa's, *Firewall → Traffic* may show challenged requests even so: those come from Vercel's own DDoS mitigations, which challenge suspicious sources by themselves and stop when the flood ends. Leave *Pause System Mitigations* off.
+
 robots.txt asks the preview bots to stay away too; whether a shared link still shows a preview depends on whether the service honours it.
+
+Google and Bing get a sitemap instead: [sitemap.ts](../src/app/sitemap.ts) names every page in every language, with its other languages, in four parts at `/sitemap/pages.xml`, `/sitemap/planets.xml`, `/sitemap/stars.xml` and `/sitemap/solar-system.xml`, which robots.txt lists. Addresses with a query, such as the filters of the planet list, are closed to them: their combinations are countless and show nothing a page of its own does not. Add the four sitemaps once in Google Search Console and in Bing Webmaster Tools (*Sitemaps*, with the address on `www`); both then show which pages they have taken in.
 
 ## Backups
 

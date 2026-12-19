@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findStarSlugByAlias, getStar, getStarFormerNames } from "@/app/stars/queries";
+import { findStarSlugByAlias, getStar, getStarFormerNames, listStarSlugs } from "@/app/stars/queries";
 
 describe("star queries", () => {
   it("reads a star with its number of active planets", async () => {
@@ -17,6 +17,15 @@ describe("star queries", () => {
     const sun = await getStar("sun");
     expect(sun?.source).toBe("sol");
     expect(sun?.planetCount).toBe(8);
+  });
+
+  it("lists every star with a planet for the sitemap, but not one whose only planet was withdrawn", async () => {
+    const rows = await listStarSlugs();
+    const slugs = rows.map((row) => row.slug);
+    expect(slugs).toContain("trappist-1");
+    expect(slugs).toContain("sun");
+    expect(slugs).not.toContain("retracted-1");
+    expect(new Date(rows[0].updatedAt).getTime()).not.toBeNaN();
   });
 
   it("answers null for unknown or odd slugs", async () => {

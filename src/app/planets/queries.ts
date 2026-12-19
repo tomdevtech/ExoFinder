@@ -199,6 +199,16 @@ export async function listPlanets(
   return { planets: rows, total, page: current };
 }
 
+/** The slug and the time of the last change of every planet still in the catalogue, for the sitemap. */
+export async function listPlanetSlugs(): Promise<{ slug: string; updatedAt: Date }[]> {
+  "use cache";
+  return getDb()
+    .select({ slug: planets.slug, updatedAt: planets.updatedAt })
+    .from(planets)
+    .where(eq(planets.status, "active"))
+    .orderBy(asc(planets.slug));
+}
+
 /** Returns the former names of a planet, oldest first. */
 export async function getPlanetFormerNames(planetId: number): Promise<string[]> {
   "use cache";

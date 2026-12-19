@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, gt } from "drizzle-orm";
 import { cache } from "react";
 import { getDb } from "@/db/client";
 import { starAliases, stars } from "@/db/schema";
@@ -28,6 +28,16 @@ export async function findStarSlugByAlias(slug: string): Promise<string | null> 
     .where(eq(starAliases.slug, slug))
     .limit(1);
   return row?.slug ?? null;
+}
+
+/** The slug and the time of the last change of every star with a planet, for the sitemap. */
+export async function listStarSlugs(): Promise<{ slug: string; updatedAt: Date }[]> {
+  "use cache";
+  return getDb()
+    .select({ slug: stars.slug, updatedAt: stars.updatedAt })
+    .from(stars)
+    .where(gt(stars.planetCount, 0))
+    .orderBy(asc(stars.slug));
 }
 
 /** Returns the former names of a star, oldest first. */
