@@ -165,7 +165,7 @@ The site has no logins, forms, cookies or uploads, so most of a usual security c
    ```
 
    Store the address it prints in Vercel as `DATABASE_URL_READONLY` (Production and Preview) and deploy again. See [Read-only database role](#read-only-database-role).
-3. **Rate limit** for the search, see [Rate limiting](#rate-limiting).
+3. **Firewall rules**: one that denies crawlers and scanners, see [Crawlers](#crawlers), and a rate limit for the pages and the search, see [Rate limiting](#rate-limiting).
 4. **Domain** at Namecheap, see [Domain](#domain).
 5. **Backups** run by themselves once `PRODUCTION_DATABASE_URL` is set (step 3), see [Backups](#backups). Try a restore once.
 6. **After going live**, test the address at [SSL Labs](https://www.ssllabs.com/ssltest/) (expected: A or better) and [securityheaders.com](https://securityheaders.com).
@@ -179,7 +179,7 @@ On Vercel there is no server process that could hang and would need a restart: e
 - [health.yml](../.github/workflows/health.yml) asks it once an hour (needs the variable `PRODUCTION_URL`). After three failed tries a minute apart the run turns red and GitHub sends an e-mail. GitHub may start scheduled runs some minutes late, and it switches them off after 60 days without activity in a public repository.
 - An uptime service (step 6.5) checks more often and more reliably whether the site answers, using `/en/legal/notice` so that the database can sleep in between. The address names the language, because one without it only answers with a redirect.
 
-`/health` is not rate limited of its own: it costs one `select 1`, and the Vercel Firewall's DDoS protection stops floods. The one rate limit rule of the Hobby plan goes to the search, which asks the database far more.
+`/health` is not rate limited of its own: it costs one `select 1`, and the Vercel Firewall's DDoS protection stops floods. The one rate limit rule of the Hobby plan goes to the pages and the search, which ask the database far more.
 
 ## Smoke test before going live
 
@@ -286,74 +286,67 @@ Running the command again gives the role a new password; store the new address i
 
 ## Rate limiting
 
-Every search, and every suggestion while typing, asks the database. A rule in the Vercel Firewall stops a single source from flooding it.
+Every search, every suggestion while typing and almost every page asks the database or runs a function. One rule in the Vercel Firewall stops a single address from flooding the site. The Hobby plan allows one rate limit rule, so it covers the pages and the search together.
 
 ```mermaid
 flowchart LR
-    Req[Request to /search<br>or /search/suggest] --> Q{More than 100<br>from this IP<br>in 60 seconds?}
-    Q -->|no| OK[Search answers]:::ok
+    Req[A page, a search<br>or a suggestion<br>on exofinder.space] --> Q{More than 100<br>from this IP<br>in 60 seconds?}
+    Q -->|no| OK[The site answers]:::ok
     Q -->|yes| No[429 Too Many Requests<br>until the minute is over]:::stop
 
     classDef ok fill:#d1fae5,stroke:#059669,color:#064e3b
     classDef stop fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
 ```
 
-Available on the Hobby plan too (one rate limit rule per project):
-
-*Vercel → project → Firewall → Configure → + New Rule*
+*Vercel → project → Firewall → Configure → + New Rule*, with three conditions joined by *AND*:
 
 | Field | Value |
 | --- | --- |
-| Name | `Search rate limit` |
-| If | *Request Path* · *starts with* · `/search` |
+| Name | `Rate limit` |
+| If | *Request Path* · *Does not match expression* · `^/(_next\|textures\|shapes)/` |
+| And | *Query* · key `_rsc` · *Does not exist* |
+| And | *Hostname* · *Ends with* · `exofinder.space` |
 | Then | *Rate Limit* · *Fixed Window* · 60 s · 100 requests · key *IP* |
 | Action | *Too Many Requests (429)* |
 
-Then *Review Changes → Publish*. Someone who types fast sends a few suggestion requests per second, so 100 per minute leaves room for real visitors, also several behind one shared address. Do **not** choose *Challenge*: it sets a cookie, and the privacy policy says there are none.
-
-A second limit covers every page. A scraper that sends the user agent of a normal browser passes the [crawler rules](#crawlers), and almost every page it asks for runs a function. The Hobby plan allows only the one rule above; this one needs Pro:
-
-| Field | Value |
-| --- | --- |
-| Name | `Page rate limit` |
-| If | *Request Path* · *Does not match expression* · `^/(_next\|textures\|shapes\|search)/` |
-| And | *Query* · key `_rsc` · *Does not exist* |
-| And | *Hostname* · *Ends with* · `exofinder.space` |
-| Then | *Rate Limit* · *Fixed Window* · 60 s · 60 requests · key *IP* |
-| Action | *Too Many Requests (429)* |
-
-So it counts the pages a browser opens, one request each, and nothing else. Left out are:
+Then *Review Changes → Publish*, and keep the rule below the deny rule of [Crawlers](#crawlers). It counts the pages a browser opens and the suggestions of the search, one request each. Left out are:
 
 - the files of the site under `/_next/`, `/textures/` and `/shapes/`, which one page loads by the dozen,
-- the requests with `?_rsc=`, with which Next.js fetches the links in view ahead of a click. Measured on the live site, those come to 15 to 21 for every page opened: counted, they would use up a limit of 60 after three pages,
-- the suggestions under `/search/suggest`, about ten for a word typed into the search, which the rule above already limits. The page of the search, `/<language>/search`, counts like any other,
-- the addresses of the deployments on `vercel.app`. The [smoke test](#smoke-test-before-going-live) asks one of them for a dozen pages in three languages from a single address, with retries, and a 429 there would hold back a good deployment.
+- the requests with `?_rsc=`, with which Next.js fetches the links in view ahead of a click. Measured on the live site, those come to 15 to 21 for every page opened, and counted they would use up the limit after a few pages,
+- the addresses of the deployments on `vercel.app`, which Deployment Protection keeps closed anyway. The [smoke test](#smoke-test-before-going-live) asks one of them for a dozen pages in three languages from a single address, with retries, and a 429 there would hold back a good deployment.
 
-60 a minute leave plenty of room for visitors, also several behind one address, and stop a scraper at one page a second. Google and Bing slow down when they get 429. Put the rule below the deny rules of [Crawlers](#crawlers).
+A visitor opens a few pages a minute, and a word typed into the search brings about ten suggestions. 100 a minute leave room for some 50 pages and five searches, also for several visitors behind one address, and stop a scraper at under two pages a second. Google and Bing slow down when they get 429. Do **not** choose *Challenge*: it sets a cookie, and the privacy policy says there are none.
 
 ## Crawlers
 
-Crawlers walk through every planet in every language. Almost none of those pages is in the cache, so each visit runs a function and asks the database, which then never goes to sleep. On 18 December 2026 the crawler of the AI search Exa (`ExaSearchBot`) sent 32,000 requests in 15 minutes, and went on with one page every 15 seconds; SEO crawlers such as MJ12bot ask for a page every few seconds, around the clock.
+Crawlers walk through every planet in every language. Almost none of those pages is in the cache, so each visit runs a function and asks the database, which then never goes to sleep. On 18 December 2026 the crawler of the AI search Exa (`ExaSearchBot`) sent 32,000 requests in 15 minutes, and went on with one page every 15 seconds; SEO crawlers such as MJ12bot ask for a page every few seconds, around the clock. That day, nine in ten requests came from bots.
 
-[robots.ts](../src/app/robots.ts) therefore lets only Google and Bing in, which bring visitors, and shuts every other crawler out. Crawlers read it again only now and then, so it can take a few days until they stop, and some ignore it. Settings in the Vercel Firewall stop them at once, before any function runs:
+[robots.ts](../src/app/robots.ts) therefore lets only Google and Bing in, which bring visitors, and shuts every other crawler out. Crawlers read it again only now and then, so it can take a few days until they stop, and some ignore it. Two settings in the Vercel Firewall stop them at once, before any function runs:
 
 1. *Vercel → project → Firewall → Bot Management → AI Bots → AI Crawlers*: **Deny**. This is a list of known AI crawlers that Vercel keeps up to date. *AI Assistants* below it are the fetches with which an assistant such as ChatGPT reads a page someone asked it about: *Deny* shuts them out as well, *Log* lets such readers in.
-2. A rule that stops every crawler that names itself one, so a new one needs no new entry: *Firewall → Configure → + New Rule*, with two conditions joined by *AND*
+2. One rule for the crawlers and the scanners: *Firewall → Configure → + New Rule*, with two groups of conditions. Switch the *AND* between them to *OR*, so that either group denies a request:
 
    | Field | Value |
    | --- | --- |
-   | Name | `Deny crawlers` |
-   | If | *User Agent* · *Matches expression* · the first expression below |
-   | And | *User Agent* · *Does not match expression* · the second expression below |
+   | Name | `Deny bots and scanners` |
+   | If | *Request Path* · *Matches expression* · the scanners below |
+   | **Or** | *User Agent* · *Matches expression* · the crawlers below |
+   | And | *User Agent* · *Does not match expression* · the bots that stay allowed below |
    | Then | *Deny*, without a duration |
 
-   Crawlers, by the words they call themselves (`…bot`, `crawl…`, `spider`) and the names of those that use none of these words:
+   Scanners try addresses such as `/wp-admin/install.php` on every site in search of a WordPress or PHP installation to take over. The site has none, so they only get a 404, but Next.js reads the first part of such an address as a language and runs a function to answer it. Their user agent rarely names a bot, so this group goes by the path. The site serves no such path: textures, images, `/_next/…`, `robots.txt` and the JSON endpoints do not match.
+
+   ```
+   \.(php|aspx?|jsp|cgi)$|^/(wp-|wordpress|xmlrpc|\.env|\.git)
+   ```
+
+   Crawlers, by the words they call themselves (`…bot`, `crawl…`, `spider`) and the names of those that use none of these words. A new crawler needs no new entry:
 
    ```
    [Bb]ot\b|[Cc]rawl|[Ss]pider|[Ss]craper|externalagent|externalfetcher|webindexer|-User/|anthropic-ai|cohere-ai|Sogou|MegaIndex|Barkrowler|Diffbot
    ```
 
-   The ones that stay allowed: Google and Bing, the uptime check, and the bots that fetch a page once when someone shares a link, to show its preview:
+   The bots that stay allowed: Google and Bing, the uptime check, and the bots that fetch a page once when someone shares a link, to show its preview:
 
    ```
    Googlebot|bingbot|UptimeRobot|Twitterbot|Slackbot|LinkedInBot|Discordbot|TelegramBot|WhatsApp|facebookexternalhit
@@ -361,23 +354,9 @@ Crawlers walk through every planet in every language. Almost none of those pages
 
    Browsers, `curl` (the hourly check of `/health`) and the headless Chrome of the smoke test contain none of these words. The capitals matter: `bingbot` is written in small letters. With a duration, *Deny* blocks the whole IP address for that time, and some crawlers run on the home connections of volunteers.
 
-3. A rule for scanners, which try addresses such as `/wp-admin/install.php` on every site in search of a WordPress or PHP installation to take over. The site has none, so they only get a 404, but Next.js reads the first part of such an address as a language and runs a function to answer it. Their user agent rarely names a bot, so the rule goes by the path: *Firewall → Configure → + New Rule*
+Then *Review Changes → Publish*. Firewall rules run from top to bottom: put this rule above the [rate limit](#rate-limiting), so that a bot is turned away at once instead of using up the limit of an address it may share with real visitors. With the rate limit, that makes two rules, which the Hobby plan allows (three, one of them a rate limit).
 
-   | Field | Value |
-   | --- | --- |
-   | Name | `Deny scanners` |
-   | If | *Request Path* · *Matches expression* · the expression below |
-   | Then | *Deny*, without a duration |
-
-   ```
-   \.(php|aspx?|jsp|cgi)$|^/(wp-|wordpress|xmlrpc|\.env|\.git)
-   ```
-
-   The site serves no such path: textures, images, `/_next/…`, `robots.txt` and the JSON endpoints do not match.
-
-Then *Review Changes → Publish*. *Firewall → Traffic* names the bots that still get through. Blocking by IP does not work: these crawlers run on many machines. A scraper that sends the user agent of a normal browser passes this rule; only its addresses or its pattern of requests give it away.
-
-Firewall rules run from top to bottom. Put `Deny crawlers` and `Deny scanners` above the [rate limit of the search](#rate-limiting), so that a bot asking the search is turned away at once instead of using up the limit of the address it shares with real visitors.
+*Firewall → Traffic* names the bots that still get through. Blocking by IP does not work: these crawlers run on many machines. A scraper that sends the user agent of a normal browser passes this rule; the rate limit stops it when it is fast, and otherwise only its addresses or its pattern of requests give it away.
 
 Leave *Bot Management → Bot Protection* on *Log*. *Deny* would also stop the hourly check of `/health` with `curl` and the uptime service, and *Challenge* sets a cookie. During a flood like Exa's, *Firewall → Traffic* may show challenged requests even so: those come from Vercel's own DDoS mitigations, which challenge suspicious sources by themselves and stop when the flood ends. Leave *Pause System Mitigations* off.
 
