@@ -114,7 +114,7 @@ flowchart LR
 ## Network and transport
 
 - **DDoS protection.** Vercel's firewall stops floods by itself. Traffic it takes for an attack gets a challenge page or `403` with `x-vercel-mitigated: challenge`.
-- **Crawlers and scanners denied.** A firewall rule turns away every crawler but Google and Bing, by the name it sends, and every request for paths such as `/wp-admin/` or `.php` that scanners try ([DEPLOYMENT.md](DEPLOYMENT.md), "Crawlers").
+- **Crawlers, scanners and scripts denied.** A firewall rule turns away every crawler but Google and Bing, by the name it sends, every request for paths such as `/wp-admin/` or `.php` that scanners try, and scripts that name an HTTP library or no user agent at all ([DEPLOYMENT.md](DEPLOYMENT.md), "Crawlers").
 - **Rate limit.** A firewall rule allows 100 requests per minute and IP for the pages and the search, including the suggestions while typing, but not for the files of the site or the links Next.js fetches ahead; more get `429` ([DEPLOYMENT.md](DEPLOYMENT.md), "Rate limiting").
 - **HTTPS only.** `http://` and the domain without `www` redirect to `https://www.exofinder.space`. Only TLS 1.2 and 1.3 are accepted. Vercel issues and renews the Let's Encrypt certificates. SSL Labs rated the site A+ in November 2026.
 - **HSTS** for two years, including subdomains: browsers that have seen the site once never use plain HTTP for it again. Not on the preload list, on purpose ([DEPLOYMENT.md](DEPLOYMENT.md), "Domain").

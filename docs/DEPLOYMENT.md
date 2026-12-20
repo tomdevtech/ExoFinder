@@ -324,7 +324,7 @@ Crawlers walk through every planet in every language. Almost none of those pages
 [robots.ts](../src/app/robots.ts) therefore lets only Google and Bing in, which bring visitors, and shuts every other crawler out. Crawlers read it again only now and then, so it can take a few days until they stop, and some ignore it. Two settings in the Vercel Firewall stop them at once, before any function runs:
 
 1. *Vercel → project → Firewall → Bot Management → AI Bots → AI Crawlers*: **Deny**. This is a list of known AI crawlers that Vercel keeps up to date. *AI Assistants* below it are the fetches with which an assistant such as ChatGPT reads a page someone asked it about: *Deny* shuts them out as well, *Log* lets such readers in.
-2. One rule for the crawlers and the scanners: *Firewall → Configure → + New Rule*, with two groups of conditions. Switch the *AND* between them to *OR*, so that either group denies a request:
+2. One rule for the crawlers, the scanners and scripts: *Firewall → Configure → + New Rule*, with three groups of conditions. Switch the *AND* between them to *OR*, so that any group denies a request:
 
    | Field | Value |
    | --- | --- |
@@ -332,6 +332,7 @@ Crawlers walk through every planet in every language. Almost none of those pages
    | If | *Request Path* · *Matches expression* · the scanners below |
    | **Or** | *User Agent* · *Matches expression* · the crawlers below |
    | And | *User Agent* · *Does not match expression* · the bots that stay allowed below |
+   | **Or** | *Request Header* · key `user-agent` · *Does not exist* |
    | Then | *Deny*, without a duration |
 
    Scanners try addresses such as `/wp-admin/install.php` on every site in search of a WordPress or PHP installation to take over. The site has none, so they only get a 404, but Next.js reads the first part of such an address as a language and runs a function to answer it. Their user agent rarely names a bot, so this group goes by the path. The site serves no such path: textures, images, `/_next/…`, `robots.txt` and the JSON endpoints do not match.
@@ -340,10 +341,10 @@ Crawlers walk through every planet in every language. Almost none of those pages
    \.(php|aspx?|jsp|cgi)$|^/(wp-|wordpress|xmlrpc|\.env|\.git)
    ```
 
-   Crawlers, by the words they call themselves (`…bot`, `crawl…`, `spider`) and the names of those that use none of these words. A new crawler needs no new entry:
+   Crawlers, by the words they call themselves (`…bot`, `crawl…`, `spider`) and the names of those that use none of these words, so that a new crawler needs no new entry. After them come the libraries that scripts fetch pages with, which no browser names:
 
    ```
-   [Bb]ot\b|[Cc]rawl|[Ss]pider|[Ss]craper|externalagent|externalfetcher|webindexer|-User/|anthropic-ai|cohere-ai|Sogou|MegaIndex|Barkrowler|Diffbot
+   [Bb]ot\b|[Cc]rawl|[Ss]pider|[Ss]craper|externalagent|externalfetcher|webindexer|-User/|anthropic-ai|cohere-ai|Sogou|MegaIndex|Barkrowler|Diffbot|Go-http-client|python-requests|[Pp]ython-urllib|aiohttp|httpx|okhttp|Java/|libwww|Wget|[Ss]crapy|node-fetch|axios|PostmanRuntime
    ```
 
    The bots that stay allowed: Google and Bing, the uptime check, and the bots that fetch a page once when someone shares a link, to show its preview:
@@ -352,7 +353,7 @@ Crawlers walk through every planet in every language. Almost none of those pages
    Googlebot|bingbot|UptimeRobot|Twitterbot|Slackbot|LinkedInBot|Discordbot|TelegramBot|WhatsApp|facebookexternalhit
    ```
 
-   Browsers, `curl` (the hourly check of `/health`) and the headless Chrome of the smoke test contain none of these words. The capitals matter: `bingbot` is written in small letters. With a duration, *Deny* blocks the whole IP address for that time, and some crawlers run on the home connections of volunteers.
+   Browsers, `curl` (the hourly check of `/health`, which is why it is not in the list) and the headless Chrome of the smoke test contain none of these words. The capitals matter: `bingbot` is written in small letters, and `Python-urllib` starts with a capital. The last group denies requests that send no user agent at all: every browser, search engine and uptime service sends one, so only scripts come without. With a duration, *Deny* blocks the whole IP address for that time, and some crawlers run on the home connections of volunteers.
 
 Then *Review Changes → Publish*. Firewall rules run from top to bottom: put this rule above the [rate limit](#rate-limiting), so that a bot is turned away at once instead of using up the limit of an address it may share with real visitors. With the rate limit, that makes two rules, which the Hobby plan allows (three, one of them a rate limit).
 
