@@ -34,7 +34,7 @@
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
-    "next": "16.5.1",
+    "next": "16.5.3",
     "postgres": "^4.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "^24.19.5",
     "@types/pdfkit": "^0.17.7",
@@ -52,13 +52,13 @@
     "@vitest/coverage-v8": "^5.1.2",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
-    "eslint-config-next": "16.5.1",
+    "eslint-config-next": "16.5.3",
     "geist": "^1.10.0",
     "pdfkit": "^0.21.0",
     "playwright": "^1.56.1",
     "sharp": "^0.35.5",
     "tailwindcss": "4.3.5",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.0"
   },
