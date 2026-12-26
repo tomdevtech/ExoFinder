@@ -323,7 +323,7 @@ Crawlers walk through every planet in every language. Almost none of those pages
 
 [robots.ts](../src/app/robots.ts) therefore lets only Google and Bing in, which bring visitors, and shuts every other crawler out. Crawlers read it again only now and then, so it can take a few days until they stop, and some ignore it. Two settings in the Vercel Firewall stop them at once, before any function runs:
 
-1. *Vercel → project → Firewall → Bot Management → AI Bots → AI Crawlers*: **Deny**. This is a list of known AI crawlers that Vercel keeps up to date. *AI Assistants* below it are the fetches with which an assistant such as ChatGPT reads a page someone asked it about: *Deny* shuts them out as well, *Log* lets such readers in.
+1. *Vercel → project → Firewall → Bot Management → AI Bots*: **Deny** for both *AI Crawlers* and *AI Assistants*. These are lists of known AI crawlers, and of the fetches with which an assistant such as ChatGPT reads a page someone asked it about, which Vercel keeps up to date.
 2. One rule for the crawlers, the scanners and scripts: *Firewall → Configure → + New Rule*, with three groups of conditions. Switch the *AND* between them to *OR*, so that any group denies a request:
 
    | Field | Value |
@@ -335,22 +335,22 @@ Crawlers walk through every planet in every language. Almost none of those pages
    | **Or** | *Request Header* · key `user-agent` · *Does not exist* |
    | Then | *Deny*, without a duration |
 
-   Scanners try addresses such as `/wp-admin/install.php` on every site in search of a WordPress or PHP installation to take over. The site has none, so they only get a 404, but Next.js reads the first part of such an address as a language and runs a function to answer it. Their user agent rarely names a bot, so this group goes by the path. The site serves no such path: textures, images, `/_next/…`, `robots.txt` and the JSON endpoints do not match.
+   Scanners try addresses such as `/wp-admin/install.php`, `/phpmyadmin/` or `/.env` on every site in search of an installation to take over, or of configuration, backups and logs left lying about. The site has none, so they only get a 404, but Next.js reads the first part of such an address as a language and runs a function to answer it. Their user agent rarely names a bot, so this group goes by the path. The site serves no such path: it has files ending in `.avif`, `.bin`, `.jpg`, `.md`, `.png` and `.webp` under `/textures/` and `/shapes/`, and `/.well-known/` stays open for the certificates. The expression is case-sensitive, because Vercel does not accept `(?i)`; the spellings scanners vary are written out.
 
    ```
-   \.(php|aspx?|jsp|cgi)$|^/(wp-|wordpress|xmlrpc|\.env|\.git)
+   \.(php\d?|phtml|aspx?|jsp|cgi|env|ini|sql|bak|old|swp|log|ya?ml|zip|tar|gz|tgz|7z|rar)$|^/(wp-|wordpress|xmlrpc|[Pp]hp[Mm]y[Aa]dmin|myadmin|pma|admin|administrator|cgi-bin|server-status|actuator|vendor|config\.json)|^/\.(env|git|aws|ssh|DS_Store|htaccess|htpasswd|svn|hg|vscode|idea)
    ```
 
-   Crawlers, by the words they call themselves (`…bot`, `crawl…`, `spider`) and the names of those that use none of these words, so that a new crawler needs no new entry. After them come the libraries that scripts fetch pages with, which no browser names:
+   Crawlers, by the words they call themselves (`…bot`, `crawl…`, `spider`) and the names of those that use none of these words, so that a new crawler needs no new entry. After them come the libraries that scripts fetch pages with, which no browser names, and browsers too old to be real: Chrome up to 139 and iOS up to 14. Browsers update themselves; in December 2026 one scraper sent some 7,000 requests a week with Chrome 99 to 136, each version almost exactly as often as the next, taken in turn from a list:
 
    ```
-   [Bb]ot\b|[Cc]rawl|[Ss]pider|[Ss]craper|externalagent|externalfetcher|webindexer|-User/|anthropic-ai|cohere-ai|Sogou|MegaIndex|Barkrowler|Diffbot|Go-http-client|python-requests|[Pp]ython-urllib|aiohttp|httpx|okhttp|Java/|libwww|Wget|[Ss]crapy|node-fetch|axios|PostmanRuntime
+   [Bb]ot\b|[Cc]rawl|[Ss]pider|[Ss]craper|externalagent|externalfetcher|externalhit|webindexer|-User/|anthropic-ai|cohere-ai|Sogou|MegaIndex|Barkrowler|Diffbot|GoogleOther|img2dataset|Go-http-client|python-requests|[Pp]ython-urllib|aiohttp|httpx|okhttp|Java/|libwww|Wget|[Ss]crapy|node-fetch|axios|PostmanRuntime|Chrome/(\d{2}|1[0-3]\d)\.|iPhone OS 1[0-4]_
    ```
 
-   The bots that stay allowed: Google and Bing, the uptime check, and the bots that fetch a page once when someone shares a link, to show its preview:
+   The bots that stay allowed: Google and Bing, the uptime check, and the bots that fetch a page once when someone shares a link, to show its preview. Facebook's `facebookexternalhit` is not among them: it asked for some 2,900 pages a week, far more than a little-known site is shared, so a link shared on Facebook, Instagram or Threads shows no preview. A bot on this list passes even when the list above names it:
 
    ```
-   Googlebot|bingbot|UptimeRobot|Twitterbot|Slackbot|LinkedInBot|Discordbot|TelegramBot|WhatsApp|facebookexternalhit
+   Googlebot|bingbot|UptimeRobot|Twitterbot|Slackbot|LinkedInBot|Discordbot|TelegramBot|WhatsApp
    ```
 
    Browsers, `curl` (the hourly check of `/health`, which is why it is not in the list) and the headless Chrome of the smoke test contain none of these words. The capitals matter: `bingbot` is written in small letters, and `Python-urllib` starts with a capital. The last group denies requests that send no user agent at all: every browser, search engine and uptime service sends one, so only scripts come without. With a duration, *Deny* blocks the whole IP address for that time, and some crawlers run on the home connections of volunteers.
